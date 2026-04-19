@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Карта туриста — Петропавловск</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Nunito', sans-serif; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #f0f4ff; }
+
+/* HEADER */
+header { background: #1a1d2e; color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; z-index: 1000; }
+.logo { font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
+.logo span { color: #4A90E2; }
+.search-wrap { flex: 1; position: relative; max-width: 400px; }
+.search-wrap input { width: 100%; padding: 8px 14px 8px 34px; border: none; border-radius: 20px; background: rgba(255,255,255,0.12); color: #fff; font-family: 'Nunito', sans-serif; font-size: 0.88rem; outline: none; }
+.search-wrap input::placeholder { color: rgba(255,255,255,0.45); }
+.s-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 0.9rem; }
+.sr-drop { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #1a1d2e; border-radius: 10px; overflow: hidden; display: none; z-index: 9999; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.sr-drop.open { display: block; }
+.sr-item { padding: 9px 14px; font-size: 0.85rem; color: #fff; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.06); }
+.sr-item:hover { background: rgba(255,255,255,.08); }
+
+/* TABS */
+.tabs { display: flex; background: #fff; border-bottom: 2px solid #e8eeff; flex-shrink: 0; }
+.tab { flex: 1; padding: 9px 2px; background: none; border: none; font-family: 'Nunito', sans-serif; font-size: 0.73rem; font-weight: 700; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+.tab.active { color: #0A58CA; border-bottom-color: #0A58CA; }
+
+/* LAYOUT */
+.app { flex: 1; display: flex; overflow: hidden; }
+.panel { width: 300px; flex-shrink: 0; background: #fff; overflow-y: auto; display: none; flex-direction: column; gap: 8px; padding: 10px; }
+.panel.active { display: flex; }
+
+/* FILTERS */
+.filter-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip { padding: 4px 10px; border-radius: 16px; font-size: 0.75rem; font-weight: 700; border: 1.5px solid #e8eeff; background: #fff; cursor: pointer; transition: all .15s; }
+.chip.on { background: #0A58CA; color: #fff; border-color: #0A58CA; }
+
+/* POI CARD */
+.poi-card { background: #f0f4ff; border-radius: 12px; padding: 10px; cursor: pointer; display: flex; gap: 8px; border: 2px solid transparent; transition: border-color .15s; }
+.poi-card:hover, .poi-card.sel { border-color: #0A58CA; background: #dce8ff; }
+.poi-em { font-size: 1.6rem; flex-shrink: 0; }
+.poi-name { font-weight: 800; font-size: 0.88rem; }
+.poi-cat { font-size: 0.73rem; color: #6b7280; margin: 1px 0; }
+.poi-btns { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+.pbtn { padding: 4px 9px; border-radius: 7px; font-size: 0.72rem; font-weight: 700; border: none; cursor: pointer; font-family: 'Nunito', sans-serif; transition: all .15s; white-space: nowrap; }
+.pbtn.blue { background: #0A58CA; color: #fff; }
+.pbtn.or { background: none; border: 1.5px solid #f59e0b; color: #b45309; }
+.pbtn.or:hover, .pbtn.or.on { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+.pbtn.red { background: none; border: 1.5px solid #DC3545; color: #DC3545; }
+.pbtn.red.on { background: #DC3545; color: #fff; }
+.pbtn.grn { background: none; border: 1.5px solid #22c55e; color: #22c55e; }
+.pbtn.grn.on { background: #22c55e; color: #fff; }
+
+/* ROUTE PANEL */
+.sec-title { font-weight: 800; font-size: 0.9rem; }
+.stop-item { background: #f0f4ff; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 7px; font-size: 0.82rem; }
+.stop-num { width: 20px; height: 20px; border-radius: 50%; background: #0A58CA; color: #fff; font-size: 0.68rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.stop-name { flex: 1; font-weight: 700; }
+.stop-del { background: none; border: none; cursor: pointer; color: #aaa; font-size: 1rem; }
+.stop-del:hover { color: #DC3545; }
+.rmeta { font-size: 0.8rem; color: #6b7280; text-align: center; }
+.rmeta b { color: #0A58CA; }
+.big-btn { width: 100%; padding: 10px; border-radius: 10px; border: none; font-family: 'Nunito', sans-serif; font-size: 0.85rem; font-weight: 800; cursor: pointer; transition: opacity .15s; }
+.big-btn.blue { background: #0A58CA; color: #fff; }
+.big-btn.blue:hover { opacity:.88; }
+.big-btn.grey { background: #f0f4ff; color: #1a1d2e; }
+.big-btn.grey:hover { background: #e0e8ff; }
+.empty { color: #aaa; font-size: 0.82rem; text-align: center; padding: 12px 0; }
+
+/* FAV */
+.fav-card { background: #f0f4ff; border-radius: 12px; padding: 10px; display: flex; align-items: center; gap: 8px; cursor: pointer; border: 2px solid transparent; transition: border-color .15s; }
+.fav-card:hover { border-color: #DC3545; }
+.fav-em { font-size: 1.4rem; }
+.fav-info { flex: 1; }
+.fav-name { font-weight: 800; font-size: 0.85rem; }
+.fav-sub { font-size: 0.72rem; color: #6b7280; }
+.fav-del { background: none; border: none; cursor: pointer; color: #aaa; padding: 4px 6px; border-radius: 6px; }
+.fav-del:hover { color: #DC3545; background: #ffe5e5; }
+
+/* ЕЩЁ */
+.more-label { font-size: 0.72rem; font-weight: 800; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+.more-card { background: #f0f4ff; border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; border: 2px solid transparent; transition: all .15s; }
+.more-card:hover { border-color: #0A58CA; background: #dce8ff; }
+.more-icon { font-size: 1.4rem; }
+.more-title { font-weight: 800; font-size: 0.88rem; }
+.more-sub { font-size: 0.73rem; color: #6b7280; margin-top: 1px; }
+/* quick route box */
+.qr-box { background: #f0f4ff; border-radius: 12px; padding: 12px; display: none; flex-direction: column; gap: 8px; }
+.qr-box.open { display: flex; }
+.qr-label { font-size: 0.8rem; font-weight: 700; color: #6b7280; }
+.qr-select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1.5px solid #e8eeff; font-family: 'Nunito', sans-serif; font-size: 0.85rem; font-weight: 700; background: #fff; outline: none; }
+.qr-select:focus { border-color: #0A58CA; }
+/* route legend */
+.legend { background: #f0f4ff; border-radius: 10px; padding: 10px 12px; font-size: 0.78rem; display: flex; flex-direction: column; gap: 5px; }
+.leg-row { display: flex; align-items: center; gap: 8px; }
+.leg-line { width: 28px; height: 4px; border-radius: 2px; flex-shrink: 0; }
+/* info card */
+.info-card { background: #f0f4ff; border-radius: 12px; padding: 12px 14px; }
+.info-card h4 { font-size: 0.85rem; font-weight: 800; margin-bottom: 4px; }
+.info-card p { font-size: 0.78rem; color: #6b7280; line-height: 1.5; }
+
+/* MAP */
+#map { flex: 1; z-index: 1; }
+
+/* POPUP */
+.cp { min-width: 200px; font-family: 'Nunito', sans-serif; }
+.cp-top { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.cp-em { font-size: 1.5rem; }
+.cp-n { font-weight: 800; font-size: 0.95rem; }
+.cp-c { font-size: 0.73rem; color: #6b7280; }
+.cp-d { font-size: 0.8rem; color: #6b7280; margin: 4px 0 7px; line-height: 1.4; }
+.cp-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.cp-btn { flex: 1; min-width: 60px; padding: 6px 6px; border-radius: 7px; border: none; cursor: pointer; font-family: 'Nunito', sans-serif; font-size: 0.73rem; font-weight: 800; white-space: nowrap; }
+.cp-btn.b { background: #0A58CA; color: #fff; }
+.cp-btn.o { background: #fff8e1; color: #b45309; border: 1.5px solid #f59e0b; }
+.cp-btn.o:hover { background: #f59e0b; color: #fff; }
+.cp-btn.r { background: #ffe5e5; color: #DC3545; }
+.cp-btn.r:hover { background: #DC3545; color: #fff; }
+.cp-btn.g { background: #e5fff0; color: #16a34a; }
+.cp-btn.g:hover { background: #22c55e; color: #fff; }
+
+/* AUDIO BAR */
+#ag { display: none; position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 3000; background: #1a1d2e; color: #fff; border-radius: 16px; padding: 10px 16px; box-shadow: 0 8px 32px rgba(0,0,0,.4); min-width: 280px; align-items: center; gap: 10px; border: 1px solid rgba(74,144,226,.3); }
+#ag.show { display: flex; }
+.ag-name { font-weight: 800; font-size: 0.85rem; flex: 1; }
+.ag-prog { height: 3px; background: rgba(255,255,255,.15); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.ag-bar { height: 100%; background: #4A90E2; width: 0; }
+@keyframes agplay { from{width:0} to{width:100%} }
+.ag-close { background: none; border: none; color: rgba(255,255,255,.5); cursor: pointer; font-size: 1.1rem; }
+
+/* TOAST */
+#toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(10px); background: #1a1d2e; color: #fff; padding: 8px 18px; border-radius: 10px; font-size: 0.83rem; font-weight: 700; z-index: 9999; opacity: 0; transition: all .25s; pointer-events: none; white-space: nowrap; }
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@keyframes mypulse { 0%,100%{transform:scale(1);opacity:.5} 50%{transform:scale(1.6);opacity:.1} }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(10,88,202,.2); border-radius: 2px; }
+
+/* ── MOBILE NAV BAR ──────────────────────────────────────────────── */
+.mob-nav { display: none; }
+
+@media (max-width: 650px) {
+  /* Hide desktop tabs, show mobile bottom nav */
+  .tabs { display: none; }
+
+  body { overflow: hidden; }
+
+  header {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .logo { font-size: 1rem; }
+  .search-wrap { max-width: 100%; }
+  .search-wrap input { font-size: 0.82rem; padding: 7px 12px 7px 30px; }
+
+  /* Full-screen map as base layer */
+  .app { position: relative; flex: 1; overflow: hidden; }
+  #map { position: absolute; inset: 0; height: 100% !important; flex: none; z-index: 1; }
+
+  /* Panels become bottom sheets */
+  .panel {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    width: 100%;
+    max-height: 72vh;
+    height: auto;
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -4px 32px rgba(0,0,0,.18);
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px 80px;
+    transition: transform 0.32s cubic-bezier(.4,0,.2,1);
+    transform: translateY(100%);
+  }
+  .panel.active {
+    display: flex;
+    transform: translateY(0);
+  }
+
+  /* Handle bar */
+  .panel::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    background: #d1d5db;
+    border-radius: 2px;
+    margin: 12px auto 10px;
+    flex-shrink: 0;
+  }
+
+  /* Map tab: panel slides up partially - collapsible */
+  #p-map {
+    max-height: 55vh;
+  }
+
+  /* Tighter poi cards on mobile */
+  .poi-card { padding: 9px; gap: 7px; }
+  .poi-em { font-size: 1.4rem; }
+  .poi-name { font-size: 0.83rem; }
+  .poi-cat { font-size: 0.70rem; }
+  .pbtn { padding: 4px 7px; font-size: 0.68rem; }
+
+  /* Chip filters */
+  .filter-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .chip { white-space: nowrap; flex-shrink: 0; }
+
+  /* Bottom navigation bar */
+  .mob-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #1a1d2e;
+    z-index: 200;
+    height: 62px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    box-shadow: 0 -4px 20px rgba(0,0,0,.3);
+  }
+  .mob-tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.45);
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.62rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 8px 4px;
+    transition: color .2s;
+    position: relative;
+  }
+  .mob-tab.active { color: #4A90E2; }
+  .mob-tab .mob-icon { font-size: 1.25rem; line-height: 1; }
+  .mob-tab::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 25%; right: 25%;
+    height: 2px;
+    background: #4A90E2;
+    border-radius: 0 0 2px 2px;
+    transform: scaleX(0);
+    transition: transform .2s;
+  }
+  .mob-tab.active::after { transform: scaleX(1); }
+
+  /* Map tab button — special floating style */
+  .mob-tab-map {
+    background: #0A58CA;
+    border-radius: 50%;
+    width: 46px; height: 46px;
+    align-self: center;
+    flex-direction: row;
+    padding: 0;
+    margin: 0 6px;
+    color: #fff !important;
+    box-shadow: 0 4px 16px rgba(10,88,202,.5);
+    font-size: 0;
+    flex: none;
+  }
+  .mob-tab-map .mob-icon { font-size: 1.4rem; }
+  .mob-tab-map::after { display: none; }
+
+  /* Audio bar adjust for mobile nav */
+  #ag {
+    bottom: 72px;
+    min-width: 90vw;
+    font-size: 0.8rem;
+  }
+
+  /* Toast adjust */
+  #toast { bottom: 80px; font-size: 0.78rem; }
+
+  /* Route panel */
+  .big-btn { padding: 11px; }
+  .legend { font-size: 0.74rem; }
+  .sec-title { font-size: 0.85rem; }
+
+  /* Popup size */
+  .cp { min-width: 170px; }
+  .cp-n { font-size: 0.88rem; }
+  .cp-btn { font-size: 0.70rem; padding: 5px 5px; }
+
+  /* More panel cards */
+  .more-card { padding: 10px 12px; }
+  .more-title { font-size: 0.82rem; }
+  .more-sub { font-size: 0.70rem; }
+  .qr-select { font-size: 0.82rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🗺 Тур<span>Карта</span></div>
+  <div class="search-wrap">
+    <span class="s-icon">🔍</span>
+    <input id="sinput" type="text" placeholder="Поиск по Петропавловску..." autocomplete="off">
+    <div class="sr-drop" id="sdrop"></div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('map')" id="t-map">🗺 Карта</button>
+  <button class="tab" onclick="switchTab('routes')" id="t-routes">🚶 Маршрут</button>
+  <button class="tab" onclick="switchTab('fav')" id="t-fav">❤️ Избранное</button>
+  <button class="tab" onclick="switchTab('more')" id="t-more">••• Ещё</button>
+</div>
+
+<div class="app">
+
+  <!-- КАРТА -->
+  <div class="panel active" id="p-map">
+    <div class="filter-row" id="filters"></div>
+    <div id="poi-list"></div>
+  </div>
+
+  <!-- МАРШРУТ -->
+  <div class="panel" id="p-routes">
+    <div class="sec-title">🚶 Мой маршрут</div>
+    <div id="stops"></div>
+    <div id="rmeta" class="rmeta"></div>
+    <button class="big-btn blue" onclick="buildMultiRoute()">▶ Показать маршрут на карте</button>
+    <button class="big-btn grey" onclick="clearMultiRoute()">🗑 Очистить</button>
+    <div class="legend">
+      <div style="font-weight:800;font-size:0.8rem;margin-bottom:2px">Легенда:</div>
+      <div class="leg-row"><div class="leg-line" style="background:#f59e0b"></div><span>Маршрут до одного места (кнопка «📍 Сюда»)</span></div>
+      <div class="leg-row"><div class="leg-line" style="background:#0A58CA"></div><span>Многоточечный маршрут (кнопка «➕»)</span></div>
+    </div>
+  </div>
+
+  <!-- ИЗБРАННОЕ -->
+  <div class="panel" id="p-fav">
+    <div class="sec-title">❤️ Избранное</div>
+    <div id="fav-list"></div>
+  </div>
+
+  <!-- ЕЩЁ -->
+  <div class="panel" id="p-more">
+    <div class="more-label">Быстрый маршрут</div>
+    <div class="more-card" onclick="toggleQR()">
+      <span class="more-icon">📍</span>
+      <div><div class="more-title">Маршрут до места</div><div class="more-sub">От моей точки до любого места</div></div>
+      <span id="qr-arr" style="color:#aaa;margin-left:auto">›</span>
+    </div>
+    <div class="qr-box" id="qr-box">
+      <div class="qr-label">Куда идём?</div>
+      <select class="qr-select" id="qr-sel"></select>
+      <button class="big-btn blue" onclick="doQuickRoute()">📍 Построить маршрут</button>
+      <button class="big-btn grey" onclick="clearQuick()">✕ Убрать с карты</button>
+    </div>
+
+    <div class="more-label">Аудиогиды</div>
+    <div id="audio-list"></div>
+
+    <div class="more-label">О приложении</div>
+    <div class="info-card">
+      <h4>🗺 ТурКарта Петропавловск</h4>
+      <p>Интерактивный путеводитель по достопримечательностям города. Строй маршруты, сохраняй любимые места и слушай аудиогиды.</p>
+    </div>
+    <div class="info-card">
+      <h4>📍 Твоя геопозиция</h4>
+      <p>Синяя точка — твоё местоположение (центр Петропавловска). Все маршруты строятся от неё.</p>
+    </div>
+  </div>
+
+  <div id="map"></div>
+</div>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav class="mob-nav">
+  <button class="mob-tab active" id="mt-map" onclick="switchTab('map')">
+    <span class="mob-icon">🗺</span>Карта
+  </button>
+  <button class="mob-tab" id="mt-routes" onclick="switchTab('routes')">
+    <span class="mob-icon">🚶</span>Маршрут
+  </button>
+  <button class="mob-tab" id="mt-fav" onclick="switchTab('fav')">
+    <span class="mob-icon">❤️</span>Избранное
+  </button>
+  <button class="mob-tab" id="mt-more" onclick="switchTab('more')">
+    <span class="mob-icon">•••</span>Ещё
+  </button>
+</nav>
+
+<!-- AUDIO BAR -->
+<div id="ag">
+  <span style="font-size:1.3rem">🎧</span>
+  <div style="flex:1">
+    <div class="ag-name" id="ag-name"></div>
+    <div class="ag-prog"><div class="ag-bar" id="ag-bar"></div></div>
+  </div>
+  <button class="ag-close" onclick="closeAG()">✕</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────
+const POIS = [
+  { id:1, name:'Собор Петра и Павла',      cat:'Храм',        em:'⛪', lat:54.8743, lng:69.1593,
+    desc:'Главный православный собор города, основан в XVIII веке.',
+    audio:'Добро пожаловать к собору Святых апостолов Петра и Павла — главной православной святыне Петропавловска. Этот храм дал имя всему городу ещё в восемнадцатом веке.' },
+  { id:2, name:'СКУ им. Козыбаева',         cat:'Образование', em:'🎓', lat:54.8762, lng:69.1452,
+    desc:'Крупнейший вуз Северного Казахстана, основан в 1937 году.',
+    audio:'Северо-Казахстанский университет имени Манаша Козыбаева — ведущий вуз региона. Здесь учатся тысячи студентов.' },
+  { id:3, name:'Краеведческий музей',       cat:'Музей',       em:'🏛️', lat:54.8733, lng:69.1534,
+    desc:'Богатая коллекция по истории Северного Казахстана.',
+    audio:'Областной историко-краеведческий музей хранит уникальные артефакты, рассказывающие о многовековой истории края.' },
+  { id:4, name:'Парк культуры и отдыха',   cat:'Парк',        em:'🌳', lat:54.8715, lng:69.1480,
+    desc:'Центральный парк с аттракционами и зонами отдыха.',
+    audio:'Центральный парк — любимое место отдыха петропавловцев. Тенистые аллеи и свежий воздух ждут тебя.' },
+  { id:5, name:'Бульвар Мира',              cat:'Улица',       em:'🛣️', lat:54.8750, lng:69.1510,
+    desc:'Главная пешеходная улица с кафе и магазинами.',
+    audio:'Бульвар Мира — главная прогулочная артерия Петропавловска. Уютные кафе и красивые клумбы.' },
+  { id:6, name:'Мечеть Кызылжар',          cat:'Мечеть',      em:'🕌', lat:54.8770, lng:69.1600,
+    desc:'Современная соборная мечеть, один из символов города.',
+    audio:'Мечеть Кызылжар — духовный центр мусульманской общины Петропавловска с белоснежными минаретами.' },
+  { id:7, name:'Рынок Дружба',             cat:'Рынок',       em:'🛍️', lat:54.8695, lng:69.1555,
+    desc:'Крупнейший рынок города.',
+    audio:'Рынок Дружба — главная торговая площадка Петропавловска. Яркие прилавки и живое общение.' },
+  { id:8, name:'Ледовый дворец Арена',     cat:'Спорт',       em:'⛸️', lat:54.8780, lng:69.1420,
+    desc:'Ледовый дворец для хоккея и фигурного катания.',
+    audio:'Ледовый дворец Арена — современный спортивный комплекс. Хоккейные матчи и массовые катания.' },
+];
+
+const CATS = ['Все','Храм','Музей','Парк','Улица','Мечеть','Рынок','Спорт','Образование'];
+const MY_LAT = 54.8750, MY_LNG = 69.1500;
+
+let favs = new Set();
+let route = [];
+let filter = 'Все';
+let selId = null;
+let poiMarkers = {};
+let quickLine = null;    // yellow line — one dest
+let multiLine = null;    // blue polyline — multi stop
+let map;
+
+// ── MAP ───────────────────────────────────────────────────────────────
+function initMap() {
+  map = L.map('map', { center: [MY_LAT, MY_LNG], zoom: 14 });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 19
+  }).addTo(map);
+
+  // My location marker — pulsing blue dot
+  const myIcon = L.divIcon({
+    className: '',
+    html: `<div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;width:42px;height:42px;border-radius:50%;background:rgba(74,144,226,0.22);top:-10px;left:-10px;animation:mypulse 2s infinite"></div>
+      <div style="width:18px;height:18px;background:#4A90E2;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);position:relative;z-index:1"></div>
+    </div>`,
+    iconSize: [22, 22], iconAnchor: [11, 11]
+  });
+  L.marker([MY_LAT, MY_LNG], { icon: myIcon, zIndexOffset: 1000 })
+    .addTo(map)
+    .bindPopup('<b>📍 Моё местоположение</b><br><small>Петропавловск, центр</small>');
+
+  renderMarkers();
+  fillQRSelect();
+  fillAudioList();
+}
+
+function poiIcon(poi) {
+  const bg = favs.has(poi.id) ? '#DC3545' : '#0A58CA';
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:34px;height:34px;background:${bg};border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.3);border:2px solid #fff">
+             <span style="transform:rotate(45deg);font-size:.95rem">${poi.em}</span></div>`,
+    iconSize: [34,34], iconAnchor: [17,34], popupAnchor: [0,-36]
+  });
+}
+
+function renderMarkers() {
+  const vis = filter === 'Все' ? POIS : POIS.filter(p => p.cat === filter);
+  Object.values(poiMarkers).forEach(m => map.removeLayer(m));
+  poiMarkers = {};
+  vis.forEach(poi => {
+    const m = L.marker([poi.lat, poi.lng], { icon: poiIcon(poi) }).addTo(map);
+    m.bindPopup(popupHTML(poi), { maxWidth: 270 });
+    m.on('click', () => { selId = poi.id; renderList(); m.openPopup(); });
+    poiMarkers[poi.id] = m;
+  });
+}
+
+function popupHTML(poi) {
+  const f = favs.has(poi.id), r = route.some(s => s.id === poi.id);
+  return `<div class="cp">
+    <div class="cp-top"><span class="cp-em">${poi.em}</span>
+      <div><div class="cp-n">${poi.name}</div><div class="cp-c">${poi.cat}</div></div>
+    </div>
+    <div class="cp-d">${poi.desc}</div>
+    <div class="cp-row">
+      <button class="cp-btn b" onclick="playAG(${poi.id})">🎧 Аудио</button>
+      <button class="cp-btn o" onclick="routeTo(${poi.id})">📍 Сюда</button>
+      <button class="cp-btn r" onclick="toggleFav(${poi.id})">${f?'💔 Убрать':'❤️ Фав'}</button>
+      <button class="cp-btn g" onclick="addStop(${poi.id})">${r?'✓ Добавлено':'➕ Маршрут'}</button>
+    </div>
+  </div>`;
+}
+
+// ── ROUTING (polyline, works always) ─────────────────────────────────
+
+// Yellow line: my pos → one destination
+function routeTo(id) {
+  const poi = POIS.find(p => p.id === id);
+  if (!poi) return;
+
+  // Remove previous quick route
+  if (quickLine) { map.removeLayer(quickLine); quickLine = null; }
+
+  const latlngs = [ [MY_LAT, MY_LNG], [poi.lat, poi.lng] ];
+
+  // Dashed animated line
+  quickLine = L.polyline(latlngs, {
+    color: '#f59e0b',
+    weight: 5,
+    opacity: 0.9,
+    dashArray: '10, 8'
+  }).addTo(map);
+
+  // Add arrowhead at destination
+  addArrow([MY_LAT, MY_LNG], [poi.lat, poi.lng], '#f59e0b', 'quick');
+
+  // Fit map to show both points
+  map.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40] });
+
+  toast(`📍 Маршрут до «${poi.name}» построен!`);
+  if (poiMarkers[id]) poiMarkers[id].closePopup();
+}
+
+function clearQuick() {
+  if (quickLine) { map.removeLayer(quickLine); quickLine = null; }
+  removeArrow('quick');
+  toast('Маршрут убран');
+}
+
+// Blue line: my pos → multiple stops
+function buildMultiRoute() {
+  if (!route.length) { toast('Добавьте хотя бы одно место!'); return; }
+  if (multiLine) { map.removeLayer(multiLine); multiLine = null; }
+  removeArrow('multi');
+
+  const latlngs = [ [MY_LAT, MY_LNG], ...route.map(s => [s.lat, s.lng]) ];
+
+  multiLine = L.polyline(latlngs, {
+    color: '#0A58CA',
+    weight: 5,
+    opacity: 0.85
+  }).addTo(map);
+
+  const last = latlngs[latlngs.length - 1];
+  const prev = latlngs[latlngs.length - 2];
+  addArrow(prev, last, '#0A58CA', 'multi');
+
+  map.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40] });
+  toast('🗺 Маршрут показан на карте!');
+}
+
+function clearMultiRoute() {
+  route = [];
+  if (multiLine) { map.removeLayer(multiLine); multiLine = null; }
+  removeArrow('multi');
+  renderRoute(); renderList(); toast('Маршрут очищен');
+}
+
+// Arrow markers
+const arrows = {};
+function addArrow(from, to, color, key) {
+  removeArrow(key);
+  const angle = Math.atan2(to[0] - from[0], to[1] - from[1]) * 180 / Math.PI;
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:18px solid ${color};transform:rotate(${angle}deg);transform-origin:center bottom;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))"></div>`,
+    iconSize: [16, 18], iconAnchor: [8, 9]
+  });
+  arrows[key] = L.marker(to, { icon, zIndexOffset: 500 }).addTo(map);
+}
+function removeArrow(key) {
+  if (arrows[key]) { map.removeLayer(arrows[key]); delete arrows[key]; }
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────
+function renderFilters() {
+  document.getElementById('filters').innerHTML = CATS.map(c =>
+    `<button class="chip ${c===filter?'on':''}" onclick="setFilter('${c}')">${c}</button>`
+  ).join('');
+}
+
+function renderList() {
+  const vis = filter === 'Все' ? POIS : POIS.filter(p => p.cat === filter);
+  document.getElementById('poi-list').innerHTML = vis.map(poi => {
+    const f = favs.has(poi.id), r = route.some(s => s.id === poi.id);
+    return `<div class="poi-card ${selId===poi.id?'sel':''}" onclick="focusPOI(${poi.id})">
+      <div class="poi-em">${poi.em}</div>
+      <div style="flex:1">
+        <div class="poi-name">${poi.name}</div>
+        <div class="poi-cat">${poi.cat}</div>
+        <div class="poi-btns">
+          <button class="pbtn blue" onclick="event.stopPropagation();playAG(${poi.id})">🎧</button>
+          <button class="pbtn or" onclick="event.stopPropagation();routeTo(${poi.id})">📍 Сюда</button>
+          <button class="pbtn red ${f?'on':''}" onclick="event.stopPropagation();toggleFav(${poi.id})">${f?'💔':'❤️'}</button>
+          <button class="pbtn grn ${r?'on':''}" onclick="event.stopPropagation();addStop(${poi.id})">${r?'✓':'➕'}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRoute() {
+  const c = document.getElementById('stops');
+  if (!route.length) {
+    c.innerHTML = '<div class="empty">Добавьте места кнопкой «➕»</div>';
+    document.getElementById('rmeta').innerHTML = '';
+    return;
+  }
+  c.innerHTML = route.map((s,i) =>
+    `<div class="stop-item">
+      <div class="stop-num">${i+1}</div>
+      <div class="stop-name">${s.em} ${s.name}</div>
+      <button class="stop-del" onclick="removeStop(${s.id})">✕</button>
+    </div>`
+  ).join('');
+  const km = (route.length * 0.7).toFixed(1);
+  document.getElementById('rmeta').innerHTML =
+    `Остановок: <b>${route.length}</b> · ~<b>${km}</b> км · ~<b>${route.length*10}</b> мин`;
+}
+
+function renderFavs() {
+  const fp = POIS.filter(p => favs.has(p.id));
+  const c = document.getElementById('fav-list');
+  if (!fp.length) { c.innerHTML = '<div class="empty">Нажмите ❤️ у любого места</div>'; return; }
+  c.innerHTML = fp.map(p =>
+    `<div class="fav-card" onclick="focusPOI(${p.id})">
+      <div class="fav-em">${p.em}</div>
+      <div class="fav-info"><div class="fav-name">${p.name}</div><div class="fav-sub">${p.cat}</div></div>
+      <button class="fav-del" onclick="event.stopPropagation();removeFav(${p.id})">🗑</button>
+    </div>`
+  ).join('');
+}
+
+function fillQRSelect() {
+  const sel = document.getElementById('qr-sel');
+  sel.innerHTML = '<option value="">— Выберите место —</option>';
+  POIS.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.em + ' ' + p.name;
+    sel.appendChild(o);
+  });
+}
+
+function fillAudioList() {
+  document.getElementById('audio-list').innerHTML = POIS.map(p =>
+    `<div class="more-card" onclick="playAG(${p.id})">
+      <span class="more-icon">${p.em}</span>
+      <div><div class="more-title">${p.name}</div><div class="more-sub">${p.cat}</div></div>
+      <span style="color:#aaa;margin-left:auto">▶</span>
+    </div>`
+  ).join('');
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────
+function setFilter(c) { filter=c; renderFilters(); renderList(); renderMarkers(); }
+
+function focusPOI(id) {
+  selId = id;
+  const poi = POIS.find(p=>p.id===id);
+  map.setView([poi.lat, poi.lng], 16, {animate:true});
+  if (poiMarkers[id]) poiMarkers[id].openPopup();
+  renderList();
+}
+
+function toggleFav(id) {
+  if (favs.has(id)) { favs.delete(id); toast('Удалено из избранного'); }
+  else { favs.add(id); toast('❤️ Добавлено в избранное!'); }
+  renderList(); renderFavs(); renderMarkers(); refreshPopup(id);
+}
+function removeFav(id) { favs.delete(id); renderList(); renderFavs(); renderMarkers(); toast('Удалено'); }
+
+function addStop(id) {
+  if (route.some(s=>s.id===id)) { toast('Уже в маршруте'); return; }
+  route.push(POIS.find(p=>p.id===id));
+  toast('➕ Добавлено в маршрут!');
+  renderList(); renderRoute(); refreshPopup(id);
+}
+function removeStop(id) {
+  route = route.filter(s=>s.id!==id);
+  renderRoute(); renderList();
+  if (multiLine) { map.removeLayer(multiLine); multiLine = null; removeArrow('multi'); }
+}
+
+function refreshPopup(id) {
+  if (poiMarkers[id] && poiMarkers[id].isPopupOpen())
+    poiMarkers[id].setPopupContent(popupHTML(POIS.find(p=>p.id===id)));
+}
+
+// ── QUICK ROUTE from panel ────────────────────────────────────────────
+function toggleQR() {
+  const box = document.getElementById('qr-box');
+  const arr = document.getElementById('qr-arr');
+  const open = box.classList.toggle('open');
+  arr.textContent = open ? '˅' : '›';
+}
+function doQuickRoute() {
+  const id = parseInt(document.getElementById('qr-sel').value);
+  if (!id) { toast('Выберите место!'); return; }
+  routeTo(id);
+  switchTab('map');
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  ['map','routes','fav','more'].forEach(t => {
+    document.getElementById(`t-${t}`).classList.remove('active');
+    document.getElementById(`p-${t}`).classList.remove('active');
+    const mt = document.getElementById(`mt-${t}`);
+    if (mt) mt.classList.remove('active');
+  });
+  document.getElementById(`t-${tab}`).classList.add('active');
+  document.getElementById(`p-${tab}`).classList.add('active');
+  const mt = document.getElementById(`mt-${tab}`);
+  if (mt) mt.classList.add('active');
+  // On mobile: map tab hides panel so map is fully visible
+  if (tab === 'map') {
+    setTimeout(() => map && map.invalidateSize(), 320);
+  }
+}
+
+// ── SEARCH ────────────────────────────────────────────────────────────
+document.getElementById('sinput').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase().trim();
+  const drop = document.getElementById('sdrop');
+  if (!q) { drop.classList.remove('open'); return; }
+  const found = POIS.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
+  if (!found.length) { drop.classList.remove('open'); return; }
+  drop.innerHTML = found.map(p =>
+    `<div class="sr-item" onclick="pickSearch(${p.id})">${p.em} ${p.name}</div>`
+  ).join('');
+  drop.classList.add('open');
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) document.getElementById('sdrop').classList.remove('open');
+});
+function pickSearch(id) {
+  document.getElementById('sdrop').classList.remove('open');
+  document.getElementById('sinput').value = '';
+  switchTab('map'); focusPOI(id);
+}
+
+// ── AUDIO ─────────────────────────────────────────────────────────────
+function playAG(id) {
+  const poi = POIS.find(p=>p.id===id);
+  document.getElementById('ag-name').textContent = poi.em + ' ' + poi.name;
+  const bar = document.getElementById('ag-bar');
+  bar.style.cssText = 'height:100%;background:#4A90E2;width:0';
+  bar.offsetHeight;
+  bar.style.cssText = 'height:100%;background:#4A90E2;animation:agplay 10s linear forwards';
+  document.getElementById('ag').classList.add('show');
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(poi.audio);
+    u.lang = 'ru-RU'; u.rate = 0.9; speechSynthesis.speak(u);
+  }
+  toast('🎧 Аудиогид запущен');
+}
+function closeAG() {
+  document.getElementById('ag').classList.remove('show');
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────
+let _tt;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(_tt); _tt = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────
+initMap();
+renderFilters();
+renderList();
+renderRoute();
+renderFavs();
+</script>
+</body>
+</html>
